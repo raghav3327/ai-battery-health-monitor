@@ -9,7 +9,7 @@ cd frontend_test
 npm.cmd install
 ```
 
-*(Uses the installed Google Chrome binary, so downloading Playwright's Chromium binary is not required.)*
+_(Uses the installed Google Chrome binary, so downloading Playwright's Chromium binary is not required.)_
 
 ## Run Tests
 

@@ -8,5 +8,12 @@
         "MAE": 1.004,
         "RMSE": 1.3427,
         "R2": 0.9779
+    },
+    "TinyML_Int8": {
+        "MAE": 0.8427,
+        "RMSE": 1.1386,
+        "R2": 0.9841,
+        "quantization": "int8_linear_mac",
+        "size_bytes": 15
     }
 }
