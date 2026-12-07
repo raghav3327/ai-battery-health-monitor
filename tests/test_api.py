@@ -179,3 +179,39 @@ def test_predict_invariants_property_based(cycle, voltage_avg, current_avg, temp
     assert body["condition"] in {"GOOD", "WARNING", "CRITICAL"}
     assert body["second_life"]["grade"] in {"GRADE A", "GRADE B", "GRADE C"}
     assert sum(body["xai"].values()) == pytest.approx(100.0, abs=0.3)
+
+
+def test_predict_supports_3s_4s_pack_and_edge_tinyml_fields(client):
+    payload = {
+        "cycle": 110,
+        "pack_config": "3S",
+        "pack_voltage": 11.46,
+        "voltage_max": 4.02,
+        "voltage_min": 3.55,
+        "current_avg": 2.0,
+        "temp_avg": 28.0,
+        "temp_max": 30.5,
+        "discharge_duration_s": 3100.0,
+        "chemistry": "NMC",
+        "cell_imbalance_mv": 18.5,
+        "edge_soh_percent": 89.2,
+        "inference_us": 420,
+        "inference_source": "edge_tflm",
+    }
+    resp = client.post("/predict", json=payload)
+    assert resp.status_code == 200
+    body = resp.get_json()
+
+    assert body["success"] is True
+    assert body["pack_diagnostics"]["pack_config"] == "3S"
+    assert body["pack_diagnostics"]["series_cells"] == 3
+    assert body["pack_diagnostics"]["pack_voltage"] == pytest.approx(11.46, abs=1e-3)
+    assert body["pack_diagnostics"]["cell_voltage_avg"] == pytest.approx(3.82, abs=1e-3)
+    assert body["pack_diagnostics"]["cell_imbalance_mv"] == pytest.approx(18.5, abs=0.1)
+    assert body["edge_inference"]["source"] == "edge_tflm"
+    assert body["edge_inference"]["edge_soh_percent"] == pytest.approx(89.2, abs=1e-2)
+    assert body["edge_inference"]["inference_us"] == 420
+    assert body["edge_inference"]["cloud_edge_delta_pct"] == pytest.approx(
+        abs(body["soh_percent"] - 89.2), abs=0.02
+    )
+

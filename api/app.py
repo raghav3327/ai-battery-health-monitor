@@ -122,8 +122,20 @@ def predict():
     try:
         data = request.json or {}
         
+        pack_config = str(data.get('pack_config', '1S')).upper()
+        series_cells = 3 if pack_config.startswith('3S') else (4 if pack_config.startswith('4S') else 1)
+        pack_voltage = data.get('pack_voltage')
+        if 'voltage_avg' in data:
+            voltage_avg = float(data['voltage_avg'])
+        elif pack_voltage is not None:
+            voltage_avg = float(pack_voltage) / float(series_cells)
+        else:
+            voltage_avg = 3.82
+
+        pack_voltage_val = float(pack_voltage) if pack_voltage is not None else round(voltage_avg * series_cells, 3)
+        cell_imbalance_mv = float(data.get('cell_imbalance_mv', 0.0))
+
         cycle = int(data.get('cycle', 120))
-        voltage_avg = float(data.get('voltage_avg', 3.82))
         voltage_max = float(data.get('voltage_max', voltage_avg + 0.20))
         voltage_min = float(data.get('voltage_min', max(2.5, voltage_avg - 0.40)))
         voltage_range = max(0.01, voltage_max - voltage_min)
@@ -138,8 +150,14 @@ def predict():
             chem_factor = 0.55 if chemistry == 'LFP' else 1.0
             est_capacity_ratio = max(0.2, 1.0 - (0.001 * cycle * chem_factor))
             discharge_duration_s = 3600.0 * est_capacity_ratio
+        else:
+            discharge_duration_s = float(data['discharge_duration_s'])
 
         charge_duration_s = float(data.get('charge_duration_s', 3600.0))
+        edge_soh_raw = data.get('edge_soh_percent')
+        edge_soh_percent = round(float(edge_soh_raw), 2) if edge_soh_raw is not None else None
+        inference_us = int(data['inference_us']) if data.get('inference_us') is not None else None
+        inference_source = str(data.get('inference_source', 'cloud_api'))
         
         # 1. Base ML Prediction
         input_values = [
@@ -287,6 +305,21 @@ def predict():
                 'economic_value_pct': round(max(15, predicted_soh * 0.85), 1)
             },
             'xai': xai_attribution,
+            'pack_diagnostics': {
+                'pack_config': pack_config,
+                'series_cells': series_cells,
+                'pack_voltage': round(pack_voltage_val, 3),
+                'cell_voltage_avg': round(voltage_avg, 3),
+                'cell_imbalance_mv': round(cell_imbalance_mv, 1),
+            },
+            'edge_inference': {
+                'source': inference_source,
+                'edge_soh_percent': edge_soh_percent,
+                'inference_us': inference_us,
+                'cloud_edge_delta_pct': round(abs(predicted_soh - edge_soh_percent), 2)
+                if edge_soh_percent is not None
+                else None,
+            },
             'timestamp': now_str
         })
 

@@ -84,3 +84,38 @@ To maximize points from the evaluation panel at the exhibition:
    - Gently applying heat to the DS18B20 temperature probe demonstrates the **real-time thermal runaway warning and the instantaneous relay cutoff click** to the jury.
 3. **Backup Hotspot Configuration:**
    - Configure the ESP32 firmware with your phone's mobile hotspot SSID and password so you do not struggle with venue Wi-Fi during the live evaluation.
+
+---
+
+## 🔋 5. Phase-2 Upgrade: 3S / 4S Battery Pack Test Bench (Week 16)
+
+To transition from single-cell breadboard validation to real-world multi-cell cycling under controlled load, assemble the **3S1P (`11.1V` nominal / `12.6V` max)** or **4S1P (`14.8V` nominal / `16.8V` max)** test bench with acrylic enclosure, inline fuse protection, BMS balancing, and a programmable DC electronic load.
+
+### Phase-2 Additional BOM
+| Category | Component | Qty | Specifications |
+| :--- | :--- | :---: | :--- |
+| **Cell Pack** | Matched 18650 Li-ion Cells | 3 or 4 | 3.7V nominal, 2200–2600 mAh, IR-matched |
+| **Pack Protection** | 3S 20A / 4S 30A BMS Board | 1 | Overcharge (4.25V/cell), over-discharge (2.6V/cell), balance leads |
+| **Balance Connector** | JST-XH 4-pin (3S) / 5-pin (4S) | 1 | Connects cell taps `B0..B3/B4` to BMS & optional ESP32 ADC dividers |
+| **Over-Current Fuse** | Inline Blade / Glass Fuse Holder + Fuse | 1 | 5A–10A fast-blow ($\ge 32\text{V DC}$) on `Pack+` rail |
+| **Enclosure** | Clear Acrylic Base + Ventilated Cover | 1 | 3–5 mm laser-cut acrylic (`25 cm × 20 cm`) with M3 standoffs |
+| **Discharge Instrument** | Programmable DC Electronic Load | 1 | 60W–150W CC/CR/CP load (e.g., DL24 / FZ35 / KP184) |
+| **Multi-Cell Charger** | 12.6V (3S) or 16.8V (4S) CC/CV Charger | 1 | Replaces single-cell TP4056; charges via BMS `P+`/`P-` |
+| **Thermal Probes** | Extra DS18B20 Probes (Total 2–3) | 1–2 | Shared `GPIO 4` OneWire bus (center cell, outer cell, ambient) |
+| **High-Current Sensor (Optional)** | INA226 or 0.02 Ω Shunt Mod | 1 | Needed only if DC load cycles exceed INA219's stock `3.2A` limit |
+
+### 3S/4S Test Bench Power & Safety Wiring
+```text
+  [3S/4S 18650 Pack] ──► [BMS (B-, B1, B2, B3, B+)]
+                              │
+  [BMS P+] ──► [Inline Fuse (5A-10A)] ──► [INA219 VIN+]
+                                          [INA219 VIN-] ──► [Relay COM]
+                                                            [Relay NO] ──► [DC Electronic Load (+)]
+  [BMS P-] ──────────────────────────────────────────────────────────────► [DC Electronic Load (-)]
+```
+
+### Firmware & Data Capture Workflow
+1. Set `#define PACK_SERIES_CELLS 3` (or `4`) in `esp32/battery_sensor.ino` so pack bus voltage is automatically normalized per cell (`packVoltage / PACK_SERIES_CELLS`) for ML inference.
+2. Flash `esp32/battery_sensor.ino` (includes `esp32/tinyml_inference.h` and `esp32/soh_model_data.h`) to run `int8` quantized SoH inference directly on-chip—even offline without Wi-Fi.
+3. Run constant-current (CC) discharge cycles (e.g., `1.0 A` / `2.0 A`) on the DC electronic load down to `3.0V/cell` (`9.0V` for 3S, `12.0V` for 4S) and summarize logged bench cycles with `python data/collect_bench_cycles.py --input <raw_csv> --series-cells 3`.
+
